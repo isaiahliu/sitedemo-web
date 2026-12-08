@@ -1,0 +1,8 @@
+// Cloudflare Pages 项目配置。
+// `wrangler pages deploy dist` 会读取它；Dashboard 里在 Pages → Settings → Build
+// 配同样的值（Framework preset: Vite，Build command: npm run build，Output: dist）。
+{
+  "name": "sitedemo-web",
+  "compatibility_date": "2026-12-08",
+  "pages_build_output_dir": "./dist"
+}
