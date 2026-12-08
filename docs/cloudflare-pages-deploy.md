@@ -29,7 +29,7 @@
 
 ---
 
-## 情况 A：这是 Pages 项目（推荐，也是本项目设计的形态）
+## 情况 A：这是 Pages 项目（最快能跑通）
 
 ### 修复
 
@@ -78,10 +78,39 @@ Dashboard → **Workers & Pages** → `sitedemo-web` → **Settings** → **Buil
 
 改完之后 Build command 仍是 `npm run build`，Deploy command 保持 `npx wrangler deploy`。
 
-> 但本项目是纯静态 SPA，Pages 更贴合（免费额度、预览部署、回滚都更省心）；
-> 如果没有特别理由，建议按情况 A 处理，或直接在 Dashboard 里新建一个 Pages 项目指向同一仓库。
+> 本项目是纯静态 SPA，两种都能跑；**现有 Pages 项目改一个开关就能上线**，
+> 而新建 Workers 项目需要换掉 `wrangler.jsonc`。选哪个见下一节。
 
 ---
+
+## Pages 还是 Workers：2026 年的现状
+
+Cloudflare 现在的官方措辞是（Pages 文档首句）：
+
+> For new static sites and full-stack applications, start with **Cloudflare Workers**.
+
+也就是说 **Pages 没有被废弃，但新项目官方引导去 Workers**；旧项目照常可用，功能矩阵里 Pages
+那一列基本不再增长。两者的关键差异（官方 compatibility matrix）：
+
+| 能力 | Workers | Pages |
+| --- | --- | --- |
+| 静态资源免费、不限量 | ✅ | ✅ |
+| `_redirects` / `_headers` | ✅ | ✅ |
+| Cloudflare Vite 插件（本地跑 Workers 运行时） | ✅ | ❌ |
+| 渐进发布（Gradual Deployments） | ✅ | ❌ |
+| Workers Logs / Logpush / Tail | ✅ | ❌ |
+| Cron Triggers、Containers、Email Workers | ✅ | ❌ |
+| Durable Objects / Workflows | ✅ | 🟡 需绕路 |
+| 把静态资源挂在子路径 | ✅ | ❌ |
+| Early Hints | 🟡 | ✅ |
+| 文件式路由（不用框架适配器） | 🟡 | ✅ |
+
+对 sitedemo-web 的判断：
+
+* 纯静态 SPA + Supabase 承担全部后端 → 两边的能力都用不满，**成本、性能、缓存行为一致**；
+* 已经建好的 Pages 项目：清空 Deploy command 就能上线，迁移不划算；
+* 想跟官方长期路线：把 `wrangler.jsonc` 换成上面的 `assets` 写法，新建一个 Workers 项目即可，
+  代码本身零改动（`vite build`、`_redirects`、`_headers` 都继续有效）。
 
 ## 部署成功后的自检
 

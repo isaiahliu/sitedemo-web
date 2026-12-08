@@ -103,6 +103,12 @@ npm run dev                    # http://localhost:5173
 
 ## 部署到 Cloudflare Pages
 
+> 现状（2026）：Cloudflare 官方把新项目引导到 **Workers**（Pages 文档首句就是
+> “For new static sites and full-stack applications, start with Cloudflare Workers”），
+> 但 Pages 仍在正常服务、没有废弃。本项目是纯静态 SPA，两种模型都能跑，能力差异、
+> 迁移判断和两套 `wrangler.jsonc` 写法见
+> [docs/cloudflare-pages-deploy.md](docs/cloudflare-pages-deploy.md#pages-还是-workers2026-年的现状)。
+
 ### 方式 A：Git 集成（推荐）
 
 1. 把仓库推到 GitHub/GitLab，在 Cloudflare Dashboard → Pages → Create project 里选中它。
