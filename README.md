@@ -183,7 +183,9 @@ cd ../sitedemo-supabase && npm run gen:types:web
 **启动时**读取 `.env*`，改完要重启 `npm run dev`；Pages 上则要重新部署。
 
 **登录成功但列表为空？** 这是 RLS 在正常工作：只能看到 `created_by = auth.uid()` 的单据。
-用 seed 的 demo 账号登录就能看到示例数据。
+本地 `db reset` 会用 seed 造出 `demo@sitedemo.dev` 和 4 张示例单；
+**云端默认没有这个账号**（seed 不会随 `db push` 上线），需要按
+[../sitedemo-supabase/docs/deploy.md](https://github.com/isaiahliu/sitedemo-supabase/blob/main/docs/deploy.md) 的“演示账号与示例数据”手动建一次。
 
 **跨域错误？** Supabase 默认允许浏览器直连（CORS 由 PostgREST 处理）。如果用了自定义域名，
 检查请求是否被浏览器插件或企业代理拦截。
