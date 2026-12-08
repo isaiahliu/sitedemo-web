@@ -17,9 +17,10 @@ export default defineConfig({
     target: 'es2022',
     sourcemap: false,
     // 把不常变动的依赖拆成独立 chunk：业务代码发版时用户仍能命中 vendor 缓存
+    // Vite 8 / rolldown 已把 advancedChunks 改名为 codeSplitting
     rolldownOptions: {
       output: {
-        advancedChunks: {
+        codeSplitting: {
           groups: [
             { name: 'supabase', test: /node_modules[\\/]@supabase/ },
             { name: 'query', test: /node_modules[\\/]@tanstack/ },

@@ -63,7 +63,7 @@ cp .env.example .env.local     # 填上面两个值
 npm run dev                    # http://localhost:5173
 ```
 
-先把后端跑起来（`cd sitedemo && npm run db:start && npm run db:reset`），
+先把后端跑起来（在 `sitedemo-supabase` 仓库里 `npm run db:start && npm run db:reset`），
 然后用 seed 提供的账号登录：`demo@sitedemo.dev` / `demo1234!`。
 
 其它命令：
@@ -110,7 +110,11 @@ npm run dev                    # http://localhost:5173
    * Framework preset: **Vite**
    * Build command: `npm run build`
    * Build output directory: `dist`
-   * Root directory: `sitedemo-web`
+   * Root directory: 留空（这个仓库的根目录就是前端工程）
+   * **Deploy command: 留空** —— 这是最容易踩的坑。Pages 的 Git 集成由平台自己发布
+     `dist`，如果你把这里填成 Workers 的 `npx wrangler deploy`，构建会成功但部署阶段报
+     `Missing entry-point to Worker script or to assets directory`。
+     详见 [docs/cloudflare-pages-deploy.md](docs/cloudflare-pages-deploy.md)。
 3. Settings → Environment variables 添加 `VITE_SUPABASE_URL`、`VITE_SUPABASE_PUBLISHABLE_KEY`
    （Production 与 Preview 两套都要加，Preview 分支可以用测试项目）。
 4. 每次 push 触发构建，PR 自动生成预览域名。
@@ -139,7 +143,7 @@ npm run deploy        # 等价于 wrangler pages deploy dist --project-name site
 数据库结构变化后，在后端仓库执行：
 
 ```bash
-cd ../sitedemo && npm run gen:types:web
+cd ../sitedemo-supabase && npm run gen:types:web
 ```
 
 它会生成类型并覆盖 `src/types/database.ts`，随后 `npm run typecheck` 会把所有受影响的调用点标红。
@@ -154,6 +158,11 @@ cd ../sitedemo && npm run gen:types:web
 
 **跨域错误？** Supabase 默认允许浏览器直连（CORS 由 PostgREST 处理）。如果用了自定义域名，
 检查请求是否被浏览器插件或企业代理拦截。
+
+**构建成功但部署失败：`Missing entry-point to Worker script or to assets directory`？**
+说明 Deploy command 被配成了 `npx wrangler deploy`（Workers 的命令）。Pages 项目要留空，
+或改用 `npx wrangler pages deploy dist --project-name=sitedemo-web`。
+排查全过程见 [docs/cloudflare-pages-deploy.md](docs/cloudflare-pages-deploy.md)。
 
 **邮箱确认链接点开后没登录？** 确认链接的 `redirect_to` 必须在 Supabase Auth → URL Configuration
 的白名单里，否则会被回退到 Site URL。
