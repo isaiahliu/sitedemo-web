@@ -19,6 +19,7 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [resending, setResending] = useState(false)
 
   const redirectTo =
     (location.state as { from?: string } | null)?.from ?? '/orders'
@@ -61,6 +62,33 @@ export function LoginPage() {
     }
   }
 
+  // 重置 Site URL / 白名单后，老邮件里的链接不会变，需要重新发一封
+  async function handleResend() {
+    const target = email.trim()
+    if (target.length === 0) {
+      setError('Enter your email address first, then resend the confirmation link.')
+      return
+    }
+
+    setResending(true)
+    setError(null)
+    setNotice(null)
+
+    try {
+      const { error: resendError } = await supabase.auth.resend({
+        type: 'signup',
+        email: target,
+        options: { emailRedirectTo: `${window.location.origin}/orders` },
+      })
+      if (resendError) throw resendError
+      setNotice('Confirmation email sent again. Check your inbox (and spam folder).')
+    } catch (err) {
+      setError(describeError(err))
+    } finally {
+      setResending(false)
+    }
+  }
+
   return (
     <div className="auth">
       <div className="auth__panel">
@@ -76,7 +104,7 @@ export function LoginPage() {
           {mode === 'signin' ? 'Sign in' : 'Create an account'}
         </h1>
         <p className="auth__subtitle">
-          Purchase order management demo — Cloudflare Pages frontend, Supabase backend.
+          Purchase order management demo — Cloudflare Workers frontend, Supabase backend.
         </p>
 
         <div className="tabs" role="tablist">
@@ -147,6 +175,20 @@ export function LoginPage() {
           <Button type="submit" block disabled={submitting}>
             {submitting ? 'Working…' : mode === 'signin' ? 'Sign in' : 'Create account'}
           </Button>
+
+          {mode === 'signin' ? (
+            <p className="auth__resend">
+              Didn&apos;t get the confirmation email?{' '}
+              <button
+                type="button"
+                className="link"
+                onClick={() => void handleResend()}
+                disabled={resending}
+              >
+                {resending ? 'Sending…' : 'Resend it'}
+              </button>
+            </p>
+          ) : null}
         </form>
 
         <div className="auth__demo">

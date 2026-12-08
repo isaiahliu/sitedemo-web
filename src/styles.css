@@ -934,6 +934,13 @@ select.input {
   font-size: 12px;
 }
 
+.auth__resend {
+  margin: 0;
+  text-align: center;
+  color: var(--text-soft);
+  font-size: 12px;
+}
+
 .auth__footnote {
   color: var(--text-soft);
   font-size: 11.5px;
