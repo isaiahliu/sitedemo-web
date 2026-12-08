@@ -1,4 +1,4 @@
-# sitedemo-web · 前端（Cloudflare Pages）
+# sitedemo-web · 前端（Cloudflare Workers / Static Assets）
 
 采购单演示项目的前端：**Vite + React 19 + TypeScript**，纯静态产物，部署到 Cloudflare Pages。
 数据层直接调用 Supabase（PostgREST / Auth），没有自建 BFF —— 权限边界由数据库的 RLS 决定。
@@ -7,7 +7,7 @@
 
 | 关注点 | 选择 | 理由 |
 | --- | --- | --- |
-| 构建 | Vite 8 | Pages 官方推荐的静态站点构建器，产物就是 `dist/` |
+| 构建 | Vite 8 | Cloudflare 推荐的静态站点构建器，产物就是 `dist/` |
 | 框架 | React 19 + TypeScript（strict） | 生态最稳，类型能把数据库结构一路带进组件 |
 | 路由 | React Router 7（`createBrowserRouter`） | 声明式 + 路由守卫，SPA 靠 `_redirects` 兜底 |
 | 数据 | TanStack Query 5 | 缓存、失效、分页、loading/error 状态一次解决 |
@@ -101,47 +101,70 @@ npm run dev                    # http://localhost:5173
 * **错误文案**：`lib/errors.ts` 把 PostgREST/GoTrue 的英文原文翻译成用户能看懂的话，
   未知错误原样展示，方便排查。
 
-## 部署到 Cloudflare Pages
+## 部署到 Cloudflare（Workers + Static Assets）
 
-> 现状（2026）：Cloudflare 官方把新项目引导到 **Workers**（Pages 文档首句就是
-> “For new static sites and full-stack applications, start with Cloudflare Workers”），
-> 但 Pages 仍在正常服务、没有废弃。本项目是纯静态 SPA，两种模型都能跑，能力差异、
-> 迁移判断和两套 `wrangler.jsonc` 写法见
-> [docs/cloudflare-pages-deploy.md](docs/cloudflare-pages-deploy.md#pages-还是-workers2026-年的现状)。
+> 2026 现状：Cloudflare 把新项目入口放在 Workers（Pages 文档首句即
+> “For new static sites and full-stack applications, start with Cloudflare Workers”）。
+> 本仓库默认按 **Workers 项目**配置：`wrangler.jsonc` 用 `assets.directory` 指向 `dist`，
+> 部署命令就是默认的 `npx wrangler deploy`。想用 Pages 也可以，见本节末尾。
 
-### 方式 A：Git 集成（推荐）
+### 方式 A：Git 集成（Workers Builds）
 
-1. 把仓库推到 GitHub/GitLab，在 Cloudflare Dashboard → Pages → Create project 里选中它。
-2. 构建配置：
-   * Framework preset: **Vite**
+1. 仓库推到 GitHub，Dashboard → Workers & Pages → Create → **Workers** → 选中仓库。
+2. Build 配置：
    * Build command: `npm run build`
-   * Build output directory: `dist`
-   * Root directory: 留空（这个仓库的根目录就是前端工程）
-   * **Deploy command: 留空** —— 这是最容易踩的坑。Pages 的 Git 集成由平台自己发布
-     `dist`，如果你把这里填成 Workers 的 `npx wrangler deploy`，构建会成功但部署阶段报
-     `Missing entry-point to Worker script or to assets directory`。
-     详见 [docs/cloudflare-pages-deploy.md](docs/cloudflare-pages-deploy.md)。
-3. Settings → Environment variables 添加 `VITE_SUPABASE_URL`、`VITE_SUPABASE_PUBLISHABLE_KEY`
-   （Production 与 Preview 两套都要加，Preview 分支可以用测试项目）。
-4. 每次 push 触发构建，PR 自动生成预览域名。
+   * Deploy command: `npx wrangler deploy`（默认值，保持不动）
+   * Root directory: 留空（仓库根目录就是工程）
+3. Settings → Build → **Variables and Secrets** 添加 `VITE_SUPABASE_URL`、
+   `VITE_SUPABASE_PUBLISHABLE_KEY`。这些是**构建期**变量（Vite 会把它们内联进产物），
+   Production 与 Preview 两套都要配。
+4. 每次 push 触发构建，站点发布到 `sitedemo-web.<account>.workers.dev`；
+   自定义域名在 Settings → Domains & Routes 里绑定。
 
 ### 方式 B：命令行
 
 ```bash
 npx wrangler login
-npm run deploy        # 等价于 wrangler pages deploy dist --project-name sitedemo-web
+npm run deploy        # = npm run build && npx wrangler deploy
 ```
 
-### 部署相关的几个细节
+### 关键配置
 
-* **SPA 路由**：`public/_redirects` 里的 `/*  /index.html  200` 会在构建后进 `dist/_redirects`，
-  Cloudflare Pages 会据此把未知路径交给前端路由，刷新 `/orders/xxx` 不会 404。
-* **缓存**：`public/_headers` 给 `/assets/*` 打了 `immutable` 长缓存（Vite 产物带内容 hash），
-  `index.html` 不缓存，所以发版即生效。
-* **构建镜像**：`.node-version` 固定 Node 22；也可以在 Dashboard 里设 `NODE_VERSION`。
-* **回滚**：Pages 每次部署都是不可变版本，直接在那次部署上点 “Rollback” 即可。
-* **不要在这里加 SSR**：Pages Functions 可以用，但本项目是纯静态 SPA；将来需要服务端逻辑时，
-  优先写成 Supabase Edge Function，保持“静态前端 + 托管数据库”的简单结构。
+```jsonc
+// wrangler.jsonc
+{
+  "name": "sitedemo-web",
+  "compatibility_date": "2026-12-08",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}
+```
+
+* `assets.directory` 指向 `vite build` 的产物，`wrangler deploy` 会把它当作静态资源上传；
+* `not_found_handling: "single-page-application"` 就是 SPA 兜底：没有匹配到资源时返回
+  `index.html`，刷新 `/orders/<uuid>` 不会 404；
+* **不要写 `pages_build_output_dir`**：那是 Pages 的字段，配合 `wrangler deploy` 使用会报
+  `Missing entry-point to Worker script or to assets directory`（就是你之前遇到的那个错）。
+
+### 部署相关的细节
+
+* **响应头**：`public/_headers` 随构建进 `dist/_headers`，Workers 会解析它
+  （`/assets/*` 长缓存 + immutable）。
+* **没有 `_redirects`**：Workers 下 redirects/代理规则总是生效，`/* /index.html 200`
+  会把 `/assets/*.js` 也重写掉，所以 SPA 兜底交给 `not_found_handling`。
+* **构建镜像**：`.node-version` 固定 Node 22，与 Workers Builds 默认版本一致。
+* **回滚**：Workers 的 Versions 里可以直接回滚到上一个版本，行为类似 Pages 的部署回滚。
+* **不要在这里加 SSR**：需要服务端逻辑时优先写 Supabase Edge Function，保持
+  “静态前端 + 托管数据库”的简单结构。
+
+### 如果你确实想用 Pages
+
+恢复 `public/_redirects`（内容 `/*  /index.html  200`），把 `wrangler.jsonc` 换成
+`{ "name": "sitedemo-web", "pages_build_output_dir": "./dist" }`，再新建一个 **Pages** 项目：
+Build command `npm run build`、Build output directory `dist`、**Deploy command 留空**。
+每一步的取舍与踩坑记录见 [docs/cloudflare-deploy.md](docs/cloudflare-deploy.md)。
 
 ## 类型来自数据库
 
@@ -166,9 +189,9 @@ cd ../sitedemo-supabase && npm run gen:types:web
 检查请求是否被浏览器插件或企业代理拦截。
 
 **构建成功但部署失败：`Missing entry-point to Worker script or to assets directory`？**
-说明 Deploy command 被配成了 `npx wrangler deploy`（Workers 的命令）。Pages 项目要留空，
-或改用 `npx wrangler pages deploy dist --project-name=sitedemo-web`。
-排查全过程见 [docs/cloudflare-pages-deploy.md](docs/cloudflare-pages-deploy.md)。
+说明项目是 **Workers**（部署命令 `npx wrangler deploy`）而 `wrangler.jsonc` 写的是 Pages 配置。
+把配置换成 `assets.directory`（见“关键配置”），或按“如果你确实想用 Pages”改回去。
+排查全过程见 [docs/cloudflare-deploy.md](docs/cloudflare-deploy.md)。
 
 **邮箱确认链接点开后没登录？** 确认链接的 `redirect_to` 必须在 Supabase Auth → URL Configuration
 的白名单里，否则会被回退到 Site URL。

@@ -1,8 +1,15 @@
-// Cloudflare Pages 项目配置。
-// `wrangler pages deploy dist` 会读取它；Dashboard 里在 Pages → Settings → Build
-// 配同样的值（Framework preset: Vite，Build command: npm run build，Output: dist）。
+// Cloudflare Workers + Static Assets 配置。
+// 这个仓库对应的是一个 **Workers 项目**（Workers Builds）：
+// Deploy command 是 `npx wrangler deploy`，它会读 `assets.directory` 上传静态资源。
+// 注意：这里不能再写 `pages_build_output_dir`（那是 Pages 专用字段），
+// 否则 wrangler 会认为你在用 Workers 命令部署 Pages 项目，然后报
+// "Missing entry-point to Worker script or to assets directory"。
 {
   "name": "sitedemo-web",
   "compatibility_date": "2026-12-08",
-  "pages_build_output_dir": "./dist"
+  "assets": {
+    "directory": "./dist",
+    // SPA 兜底：没有匹配到静态资源时返回 index.html（等价于 Pages 的 _redirects 规则）
+    "not_found_handling": "single-page-application"
+  }
 }
